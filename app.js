@@ -16,6 +16,59 @@ const CATS_ING = ['Sueldo','Intereses','Ventas','Otros ingresos'];
 const COLORES = ['#4fa3ff','#a69bff','#5ec8e5','#635bff','#ff7d9c','#7b8cff','#c08bff','#31d6b0','#6e9bff','#b5a8ff','#3fb8d0','#9295a1','#31d6b0','#31d6b0','#7d9cff','#a69bff'];
 const colorCat = c => COLORES[Math.max(0, CATS_GASTO.concat(CATS_ING).indexOf(c)) % COLORES.length];
 const TIPOS_CTA = {ahorro:'Ahorros', corriente:'Cuenta común', credito:'Tarjeta de crédito', efectivo:'Efectivo', billetera:'Billetera digital'};
+/* ---------- apariencia (no es dato sensible: se guarda aparte, sin cifrar) ---------- */
+const PALETAS = {
+  electrico: {n: 'Eléctrico', acc: '#635bff', t: ['#4b43e6', '#a69bff'], lav: '#a69bff'},
+  oceano: {n: 'Océano', acc: '#2f7bf6', t: ['#1d5fd1', '#7db3ff'], lav: '#7db3ff'},
+  artico: {n: 'Ártico', acc: '#0ea5c6', t: ['#0b7f99', '#67d4ea'], lav: '#67d4ea'},
+  menta: {n: 'Menta', acc: '#10b98a', t: ['#0b8a67', '#5fe0b9'], lav: '#5fe0b9'},
+  aurora: {n: 'Aurora', acc: '#8b5cf6', t: ['#6d3fe0', '#c4b5fd'], lav: '#c4b5fd'},
+  coral: {n: 'Coral', acc: '#f0506e', t: ['#d23456', '#ff9fb2'], lav: '#ff9fb2'},
+  grafito: {n: 'Grafito', acc: '#5b6275', t: ['#3f4555', '#b6bccb'], lav: '#b6bccb'},
+};
+const TEMA_KEY = 'patrimonio.tema';
+const temaOrig = document.documentElement.getAttribute('data-theme');
+const tema = {modo: 'auto', paleta: 'electrico'};
+try { Object.assign(tema, JSON.parse(localStorage.getItem(TEMA_KEY) || '{}')); } catch (e) {}
+function aplicarTema() {
+  const r = document.documentElement;
+  if (tema.modo === 'claro') r.setAttribute('data-theme', 'light');
+  else if (tema.modo === 'oscuro') r.setAttribute('data-theme', 'dark');
+  else if (temaOrig) r.setAttribute('data-theme', temaOrig); else r.removeAttribute('data-theme');
+  const p = PALETAS[tema.paleta] || PALETAS.electrico;
+  r.style.setProperty('--acc', p.acc); r.style.setProperty('--acc-t', `light-dark(${p.t[0]},${p.t[1]})`); r.style.setProperty('--lav', p.lav);
+  const dt = r.getAttribute('data-theme');
+  const oscuro = dt ? dt === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', oscuro ? '#08090d' : '#f4f5f8');
+}
+function guardarTema() { try { localStorage.setItem(TEMA_KEY, JSON.stringify(tema)); } catch (e) {} aplicarTema(); }
+aplicarTema();
+
+/* ---------- formas de pago ---------- */
+const MEDIOS = [
+  ['tarjeta', 'Tarjeta', 'M3 6.5h18v11H3zM3 10.5h18M7 14.5h4'],
+  ['applepay', 'Apple Pay', 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2'],
+  ['yape', 'Yape', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5z'],
+  ['plin', 'Plin', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5z'],
+  ['efectivo', 'Efectivo', 'M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 10v4M18 10v4'],
+  ['transferencia', 'Transferencia', 'M5 8h13l-3-3M19 16H6l3 3'],
+];
+const medioNom = v => (MEDIOS.find(x => x[0] === v) || [])[1] || '';
+function medioDef(cuentaId) {
+  const c = S?.cuentas.find(x => x.id === cuentaId);
+  if (!c) return 'tarjeta';
+  if (c.tipo === 'efectivo') return 'efectivo';
+  if (c.tipo === 'billetera') return /plin/i.test(c.nombre + ' ' + c.banco) ? 'plin' : 'yape';
+  return 'tarjeta';
+}
+function medioTxt(m) {
+  if (m.tipo !== 'gasto') return '';
+  if (m.medio) return medioNom(m.medio);
+  if (m.origen === 'applepay') return 'Apple Pay';
+  const c = S.cuentas.find(x => x.id === m.cuenta);
+  return c?.tipo === 'efectivo' ? 'Efectivo' : '';
+}
+
 const TIPOS_INV = ['Depósito a plazo','Fondo mutuo','Acciones / ETF','AFP','Bonos','Cripto','Inmueble','Otro'];
 
 const REGLAS_DEF = `wong=Supermercado
@@ -122,6 +175,8 @@ function ejemplo() {
     m(130, 'Alquiler departamento', 2200, c1, 'gasto', 'Vivienda'),
     m(131, 'Sueldo agosto', 7800, c1, 'ingreso'),
     m(140, 'Cabify', 31.40, c4),
+    {...m(0, 'Menú del día', 15, c1, 'gasto', 'Restaurantes y delivery'), medio: 'yape'},
+    {...m(5, 'Corte de cabello', 35, c1, 'gasto', 'Otros'), medio: 'plin'},
     m(8, 'Amazon', 64.90, c3, 'gasto', 'Compras'),
     m(2, 'Intereses cuenta dólares', 4.10, c3, 'ingreso', 'Intereses'),
     m(20, 'iCloud+', 2.99, c3, 'gasto', 'Suscripciones'),
@@ -129,6 +184,7 @@ function ejemplo() {
   ];
   const c5 = {id: uid(), nombre: 'Cuenta sueldo', banco: 'Interbank', tipo: 'corriente', moneda: 'PEN', wallet: '', saldo0: 1850};
   s.cuentas.splice(1, 0, c5);
+  s.movs.forEach(x => { if (x.tipo === 'gasto' && !x.medio) x.medio = x.origen === 'applepay' ? 'applepay' : x.cuenta === c4.id ? 'efectivo' : /pago|alquiler|luz|movistar/i.test(x.desc) ? 'transferencia' : 'tarjeta'; });
   const r = (nombre, tipo, monto, cuenta, dia, extra = {}) => ({id: uid(), nombre, tipo, monto, cuenta: cuenta.id, moneda: cuenta.moneda, frecuencia: 'mensual', dia, mes: 1, cat: CAT_REC[tipo], pagos: [], ...extra});
   s.recurrentes = [
     r('Alquiler departamento', 'renta', 2200, c1, 1),
@@ -522,7 +578,7 @@ function hojaRec(x) {
       frecuencia: d.frecuencia, dia: Math.min(31, Math.max(1, +d.dia || 1)), mes: +d.mes || 1, cat: d.cat});
     if (n) S.recurrentes.push(obj);
     if (acc === 'pagar') {
-      const m = {id: uid(), fecha: hoy(), desc: obj.nombre, monto: obj.monto, cuenta: obj.cuenta, tipo: 'gasto', cat: obj.cat, origen: 'recurrente'};
+      const m = {id: uid(), fecha: hoy(), desc: obj.nombre, monto: obj.monto, cuenta: obj.cuenta, tipo: 'gasto', cat: obj.cat, origen: 'recurrente', medio: medioDef(obj.cuenta)};
       m.k = llave(m); S.movs.push(m);
       (obj.pagos ||= []).push(periodo(obj));
       toast('Pago registrado');
@@ -539,7 +595,7 @@ function filaMov(m) {
   const sub = tr ? `${esc(c?.nombre || '?')} → ${esc(cta(m.destino)?.nombre || '?')}` : `${esc(fDia(m.fecha))} · ${esc(c?.nombre || 'Sin cuenta')}`;
   return `<div class="fila" data-mov="${esc(m.id)}">
     ${chip(tr ? 'Transferencia' : m.cat, tr ? '#9295a1' : null)}
-    <div class="t"><b>${esc(m.desc)}</b><small>${sub}${m.origen === 'applepay' ? ' · Apple Pay' : m.origen === 'import' ? ' · importado' : ''}</small></div>
+    <div class="t"><b>${esc(m.desc)}</b><small>${sub}${medioTxt(m) ? ' · ' + esc(medioTxt(m)) : m.origen === 'import' ? ' · importado' : ''}</small></div>
     <div class="m num ${m.tipo === 'ingreso' ? 'pos' : ''}">${signo}${esc(fmt(m.monto, c?.moneda))}<small class="soft" style="display:block">${esc(tr ? 'Transferencia' : m.cat)}</small></div></div>`;
 }
 
@@ -547,7 +603,7 @@ function vMovs() {
   const meses = [...new Set(S.movs.map(m => mesDe(m.fecha)))].sort().reverse();
   const q = filtro.q.toLowerCase();
   const lista = S.movs.filter(m => (!filtro.mes || mesDe(m.fecha) === filtro.mes) &&
-    (!q || (m.desc + ' ' + m.cat + ' ' + (cta(m.cuenta)?.nombre || '')).toLowerCase().includes(q)))
+    (!q || (m.desc + ' ' + m.cat + ' ' + (cta(m.cuenta)?.nombre || '') + ' ' + medioTxt(m)).toLowerCase().includes(q)))
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
   let html = '', dia = '', g = 0, n = 0;
   for (const m of lista) {
@@ -621,7 +677,15 @@ function vInv() {
 }
 
 function vMas() {
-  $('#v-mas').innerHTML = titulo('Más', 'Importar, ajustes y respaldo') + `
+  $('#v-mas').innerHTML = titulo('Más', 'Apariencia, importar, ajustes y respaldo') + `
+    <div class="cab"><h2>Apariencia</h2></div>
+    <div class="panel pad">
+      <label id="lModo" style="margin-top:0">Modo</label>
+      <div class="seg" role="radiogroup" aria-labelledby="lModo">${[['auto', 'Automático'], ['claro', 'Día'], ['oscuro', 'Noche']].map(([v, t]) => `<button type="button" role="radio" data-modo="${v}" class="${tema.modo === v ? 'on' : ''}" aria-checked="${tema.modo === v}">${t}</button>`).join('')}</div>
+      <p class="soft" style="margin:6px 0 0">Automático sigue el modo de tu iPhone.</p>
+      <label id="lPal">Color de acento</label>
+      <div class="paletas" role="radiogroup" aria-labelledby="lPal">${Object.entries(PALETAS).map(([k, p]) => `<button type="button" role="radio" data-paleta="${k}" class="${tema.paleta === k ? 'on' : ''}" aria-checked="${tema.paleta === k}"><i style="background:linear-gradient(135deg,${p.acc},${p.lav})"></i>${p.n}</button>`).join('')}</div>
+    </div>
     <div class="cab"><h2>Pagos con Apple Pay</h2></div>
     <div class="panel pad">
       <p style="margin:0">El atajo del iPhone guarda cada pago en un archivo. Ábrelo aquí para registrarlos.</p>
@@ -691,39 +755,52 @@ const opts = (arr, sel) => arr.map(([v, t]) => `<option value="${esc(v)}" ${v ==
 const optCtas = sel => opts(S.cuentas.map(c => [c.id, c.nombre + (c.banco ? ' · ' + c.banco : '') + (c.moneda === 'USD' ? ' (US$)' : '')]), sel);
 const pie = borrar => `<div class="btns"><button class="btn acc" value="ok">Guardar</button><button class="btn sec" value="cancelar" formnovalidate>Cancelar</button>${borrar ? '<button class="btn peligro" value="borrar" formnovalidate>Borrar</button>' : ''}</div>`;
 
+const TIPOS_MOV = [['gasto', 'Gasto'], ['ingreso', 'Ingreso'], ['transfer', 'Transferencia']];
 function hojaMov(m) {
   if (!S.cuentas.length) { toast('Primero agrega una cuenta'); vista = 'cuentas'; location.hash = 'cuentas'; return render(); }
-  const n = !m?.id; m = m?.id ? m : {tipo: m?.tipo || 'gasto', fecha: hoy(), cuenta: S.cuentas[0].id, cat: 'Otros', destino: S.cuentas[1]?.id};
-  let tipo = m.tipo;
+  const n = !m?.id, uno0 = !n || !!m?.tipo0;
+  if (n) { const c0 = (S.cuentas.find(c => c.moneda === MON()) || S.cuentas[0]).id; m = {tipo: m?.tipo || 'gasto', fecha: hoy(), cuenta: c0, cat: 'Otros', destino: S.cuentas.find(c => c.id !== c0)?.id}; }
+  let tipo = m.tipo, medio = m.medio || (m.origen === 'applepay' ? 'applepay' : medioDef(m.cuenta)), medioTocado = !n;
   const catsHtml = t => opts((t === 'ingreso' ? CATS_ING : CATS_GASTO).map(c => [c, c]), m.cat);
   abrir(`<h3>${n ? 'Nuevo movimiento' : 'Editar movimiento'}</h3>
-    <div class="seg" id="segTipo">${[['gasto', 'Gasto'], ['ingreso', 'Ingreso'], ['transfer', 'Transferencia']].map(([v, t]) => `<button type="button" data-t="${v}" class="${v === tipo ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <div class="tiposel ${uno0 ? 'uno' : ''}" id="segTipo" data-t="${esc(tipo)}">${TIPOS_MOV.map(([v, t]) => `<button type="button" data-t="${v}" class="${v === tipo ? 'on' : ''}" aria-pressed="${v === tipo}">${t}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>`).join('')}</div>
     <input type="hidden" name="tipo" value="${esc(tipo)}">
     <label for="mMonto">Monto</label><input id="mMonto" class="importe num" name="monto" inputmode="decimal" required value="${m.monto ?? ''}" ${n ? 'autofocus' : ''} placeholder="0.00">
     <label for="mDesc">Descripción</label><input id="mDesc" name="desc" required value="${esc(m.desc || '')}" placeholder="Comercio o concepto">
-    <div class="dos"><div><label for="mFecha">Fecha</label><input id="mFecha" type="date" name="fecha" required value="${esc(m.fecha)}"></div>
-    <div><label for="mCta">Cuenta</label><select id="mCta" name="cuenta">${optCtas(m.cuenta)}</select></div></div>
-    <div id="bCat" ${tipo === 'transfer' ? 'hidden' : ''}><label for="mCat">Categoría</label><select id="mCat" name="cat">${catsHtml(tipo)}</select></div>
+    <div id="bMedio" ${tipo === 'gasto' ? '' : 'hidden'}><label id="lMedio">Forma de pago</label>
+      <div class="medios" role="radiogroup" aria-labelledby="lMedio">${MEDIOS.map(([v, t, d]) => `<button type="button" role="radio" data-medio="${v}" aria-checked="${v === medio}" class="${v === medio ? 'on' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${t}</button>`).join('')}</div>
+      <input type="hidden" name="medio" value="${esc(medio)}"></div>
+    <label for="mCta" id="lCta">${tipo === 'transfer' ? 'Desde la cuenta' : 'Cuenta'}</label><select id="mCta" name="cuenta">${optCtas(m.cuenta)}</select>
     <div id="bDest" ${tipo === 'transfer' ? '' : 'hidden'}><label for="mDest">Hacia la cuenta</label><select id="mDest" name="destino">${optCtas(m.destino)}</select></div>
+    <div id="bCat" ${tipo === 'transfer' ? 'hidden' : ''}><label for="mCat">Categoría</label><select id="mCat" name="cat">${catsHtml(tipo)}</select></div>
+    <label for="mFecha">Fecha</label><input id="mFecha" type="date" name="fecha" required value="${esc(m.fecha)}">
     ${pie(!n)}`, (d, acc) => {
     if (acc === 'borrar') { S.movs = S.movs.filter(x => x.id !== m.id); toast('Movimiento borrado'); return; }
     const monto = Math.abs(num(d.monto));
     if (!monto) { toast('Escribe un monto válido'); return false; }
     if (d.tipo === 'transfer' && d.destino === d.cuenta) { toast('Elige dos cuentas distintas'); return false; }
     const nuevo = {id: m.id || uid(), fecha: d.fecha, desc: d.desc.trim(), monto, cuenta: d.cuenta, tipo: d.tipo,
-      cat: d.tipo === 'transfer' ? 'Transferencia' : d.cat, destino: d.tipo === 'transfer' ? d.destino : undefined, origen: m.origen || 'manual'};
+      cat: d.tipo === 'transfer' ? 'Transferencia' : d.cat, destino: d.tipo === 'transfer' ? d.destino : undefined,
+      medio: d.tipo === 'gasto' ? d.medio : undefined, origen: m.origen || 'manual'};
     nuevo.k = llave(nuevo);
     if (n) S.movs.push(nuevo); else S.movs[S.movs.findIndex(x => x.id === m.id)] = nuevo;
     toast('Guardado');
   });
+  /* selector de tipo: 1 toque elige y ocupa todo el ancho; otro toque vuelve a mostrar los 3 */
   const seg = $('#segTipo');
   seg.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    tipo = b.dataset.t; form.tipo.value = tipo;
-    seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-    $('#bCat').hidden = tipo === 'transfer'; $('#bDest').hidden = tipo !== 'transfer';
+    if (seg.classList.contains('uno')) { seg.classList.remove('uno'); return; }
+    tipo = b.dataset.t; form.tipo.value = tipo; seg.dataset.t = tipo;
+    seg.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+    seg.classList.add('uno');
+    $('#bCat').hidden = tipo === 'transfer'; $('#bDest').hidden = tipo !== 'transfer'; $('#bMedio').hidden = tipo !== 'gasto';
+    $('#lCta').textContent = tipo === 'transfer' ? 'Desde la cuenta' : 'Cuenta';
     if (tipo !== 'transfer') $('#mCat').innerHTML = catsHtml(tipo);
   });
+  const ponMedio = v => { medio = v; form.medio.value = v; document.querySelectorAll('.medios button').forEach(x => { x.classList.toggle('on', x.dataset.medio === v); x.setAttribute('aria-checked', x.dataset.medio === v); }); };
+  $('.medios').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { medioTocado = true; ponMedio(b.dataset.medio); } });
+  $('#mCta').addEventListener('change', e => { if (!medioTocado) ponMedio(medioDef(e.target.value)); });
   if (n) $('#mDesc').addEventListener('change', e => {
     const c = categorizar(e.target.value, S.reglas, tipo);
     if ([...$('#mCat').options].some(o => o.value === c)) $('#mCat').value = c;
@@ -803,7 +880,7 @@ function parsearAP(texto) {
     const mon = monedaDe(imp), c = cta(cuenta);
     let m2 = monto, nota = '';
     if (mon && c && mon !== c.moneda) { m2 = Math.round((mon === 'USD' ? monto * S.tc : monto / S.tc) * 100) / 100; nota = ` (${mon === 'USD' ? 'US$' : 'S/'} ${monto})`; }
-    out.push({fecha: fecha(f) || hoy(), desc: com + nota, monto: m2, cuenta, tipo: 'gasto', cat: categorizar(com), origen: 'applepay', tarjeta: tar || ''});
+    out.push({fecha: fecha(f) || hoy(), desc: com + nota, monto: m2, cuenta, tipo: 'gasto', cat: categorizar(com), origen: 'applepay', medio: 'applepay', tarjeta: tar || ''});
   }
   return out;
 }
@@ -910,11 +987,13 @@ function descargar() {
 
 /* ---------- eventos ---------- */
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-mov],[data-cta],[data-inv],[data-acc],[data-mes],[data-cat],[data-mon],[data-slide],[data-rec]');
+  const t = e.target.closest('[data-mov],[data-cta],[data-inv],[data-acc],[data-mes],[data-cat],[data-mon],[data-slide],[data-rec],[data-modo],[data-paleta]');
   if (!t) return;
   if (t.dataset.mov) return hojaMov(S.movs.find(m => m.id === t.dataset.mov));
   if (t.dataset.cta) return hojaCuenta(cta(t.dataset.cta));
   if (t.dataset.inv) return hojaInv(S.inv.find(i => i.id === t.dataset.inv));
+  if (t.dataset.modo) { tema.modo = t.dataset.modo; guardarTema(); return vMas(); }
+  if (t.dataset.paleta) { tema.paleta = t.dataset.paleta; guardarTema(); return vMas(); }
   if (t.dataset.mon) { S.monVista = t.dataset.mon; heroIdx = 0; guardar(); return render(); }
   if (t.dataset.slide) return irSlide(+t.dataset.slide);
   if (t.dataset.rec) return hojaRec(S.recurrentes.find(x => x.id === t.dataset.rec));
@@ -926,7 +1005,7 @@ document.addEventListener('click', async e => {
   if (a === 'ocultar') { S.ocultar = !S.ocultar; guardar(); renderTop(); }
   if (a === 'editarPres') hojaPres();
   if (a === 'nuevoRec') hojaRec();
-  if (a === 'transferir') { if (S.cuentas.length < 2) return toast('Necesitas al menos dos cuentas'); hojaMov({tipo: 'transfer'}); }
+  if (a === 'transferir') { if (S.cuentas.length < 2) return toast('Necesitas al menos dos cuentas'); hojaMov({tipo: 'transfer', tipo0: 1}); }
   if (a === 'irBuscar') { location.hash = 'movimientos'; setTimeout(() => $('#q')?.focus(), 60); }
   if (a === 'carrIzq') moverCarr(-1);
   if (a === 'carrDer') moverCarr(1);

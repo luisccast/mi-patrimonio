@@ -30,8 +30,8 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 /* ----- cabecera de inicio ----- */
 #top{position:relative;padding:calc(14px + env(safe-area-inset-top)) 0 30px;text-align:center;
   background:
-    radial-gradient(90% 70% at 50% -10%,#635bff66,transparent 70%),
-    radial-gradient(50% 40% at 92% 8%,#a69bff40,transparent 70%),
+    radial-gradient(90% 70% at 50% -10%,color-mix(in srgb,var(--acc) 40%,transparent),transparent 70%),
+    radial-gradient(50% 40% at 92% 8%,color-mix(in srgb,var(--lav) 25%,transparent),transparent 70%),
     radial-gradient(45% 35% at 5% 30%,#4fa3ff26,transparent 70%);}
 .barra{display:flex;gap:10px;align-items:center}
 .buscador{flex:1;display:flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border:0;border-radius:999px;background:light-dark(#ffffffb3,#ffffff14);color:var(--soft);font-size:15px;cursor:pointer;backdrop-filter:blur(12px)}
@@ -114,7 +114,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .tarjeta .arr{display:flex;justify-content:space-between;font-size:13px;font-weight:600;opacity:.9}
 .tarjeta .abj span{display:block;font-size:13px;opacity:.8}
 .tarjeta .abj b{font-size:26px;letter-spacing:-.02em;font-weight:700}
-.t-credito{background:linear-gradient(135deg,#3a32d9,#635bff 40%,#a69bff 80%,#d8d3ff)}
+.t-credito{background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 75%,#000),var(--acc) 40%,var(--lav) 80%,color-mix(in srgb,var(--lav) 50%,#fff))}
 .t-ahorro{background:linear-gradient(135deg,#1c1e26,#4a4d5a 45%,#8a8d99 70%,#2a2c35)}
 .t-usd{background:linear-gradient(135deg,#0a1a4a,#2a4fe0 60%,#7d9cff)}
 .t-efectivo{background:linear-gradient(135deg,#0d3a33,#178f78 60%,#31d6b0)}
@@ -172,7 +172,7 @@ code{background:var(--panel2);padding:1px 6px;border-radius:6px;overflow-wrap:an
 #tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 4px;font-size:10.5px;color:var(--soft);text-decoration:none;font-weight:500;min-height:48px;justify-content:center}
 #tabs a svg{width:22px;height:22px}
 #tabs a.on{color:var(--acc-t)}
-#fab{width:52px;height:52px;justify-self:center;border-radius:50%;border:0;background:linear-gradient(140deg,#7d75ff,#635bff 55%,#4b43e6);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px -4px #635bffaa}
+#fab{width:52px;height:52px;justify-self:center;border-radius:50%;border:0;background:linear-gradient(140deg,color-mix(in srgb,var(--acc) 75%,#fff),var(--acc) 55%,color-mix(in srgb,var(--acc) 82%,#000));color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px -4px color-mix(in srgb,var(--acc) 65%,transparent)}
 #fab svg{width:24px;height:24px;stroke-width:2.2}
 
 /* ----- hoja modal ----- */
@@ -194,7 +194,7 @@ dialog::backdrop{background:#08090dcc;backdrop-filter:blur(4px)}
 /* ----- bloqueo ----- */
 body.bloqueado #top,body.bloqueado main,body.bloqueado #tabs,body.bloqueado #aviso{display:none}
 #candado{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:24px max(20px,env(safe-area-inset-left)) calc(24px + env(safe-area-inset-bottom));
-  background:radial-gradient(90% 60% at 50% 0%,#635bff59,transparent 70%),radial-gradient(50% 40% at 90% 15%,#a69bff33,transparent 70%),var(--bg);overflow:auto}
+  background:radial-gradient(90% 60% at 50% 0%,color-mix(in srgb,var(--acc) 35%,transparent),transparent 70%),radial-gradient(50% 40% at 90% 15%,color-mix(in srgb,var(--lav) 20%,transparent),transparent 70%),var(--bg);overflow:auto}
 #candado[hidden]{display:none}
 .cand{width:min(380px,100%);display:flex;flex-direction:column;gap:12px;text-align:center}
 .candico{width:72px;height:72px;border-radius:50%;margin:0 auto 6px;display:grid;place-items:center;background:light-dark(#ffffff,#ffffff17);color:var(--acc-t)}
@@ -243,3 +243,28 @@ body.bloqueado #top,body.bloqueado main,body.bloqueado #tabs,body.bloqueado #avi
 /* modo privado: montos ocultos */
 body.privado main .num,body.privado main .monto,body.privado #top .num,body.privado #top .monto{filter:blur(10px);user-select:none;-webkit-user-select:none}
 @media (prefers-reduced-motion:reduce){.dots button::before{transition:none}}
+
+/* ----- formulario de movimiento ----- */
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+.tiposel{display:flex;background:var(--panel2);border-radius:999px;padding:4px;margin-top:14px;overflow:hidden}
+.tiposel button{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:0;border-radius:999px;background:none;color:var(--soft);
+  font-weight:600;font-size:14.5px;padding:0 6px;white-space:nowrap;overflow:hidden;cursor:pointer;transition:flex-grow .25s ease,opacity .2s,font-size .2s,padding .25s}
+.tiposel button svg{width:0;height:18px;transition:width .2s}
+.tiposel button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 4px #08090d26}
+.tiposel.uno button:not(.on){flex-grow:0;flex-basis:0;padding:0;opacity:0;pointer-events:none}
+.tiposel.uno button.on{font-size:18px;min-height:52px}
+.tiposel.uno button.on svg{width:18px}
+.tiposel.uno[data-t=gasto] button.on{color:var(--neg);background:color-mix(in srgb,var(--neg) 12%,var(--panel))}
+.tiposel.uno[data-t=ingreso] button.on{color:var(--pos);background:color-mix(in srgb,var(--pos) 12%,var(--panel))}
+.tiposel.uno[data-t=transfer] button.on{color:var(--acc-t);background:color-mix(in srgb,var(--acc) 12%,var(--panel))}
+.medios{display:flex;flex-wrap:wrap;gap:8px}
+.medios button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:none;font-weight:600;font-size:14px;color:var(--soft);cursor:pointer}
+.medios button svg{width:17px;height:17px}
+.medios button.on{border-color:var(--acc);color:var(--ink);background:color-mix(in srgb,var(--acc) 14%,transparent)}
+/* ----- apariencia ----- */
+.paletas{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.paletas button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;border-radius:14px;border:1.5px solid var(--line);background:none;font-weight:600;font-size:14px;cursor:pointer;color:var(--ink)}
+.paletas i{width:22px;height:22px;border-radius:50%;flex:none}
+.paletas button.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+@media (prefers-reduced-motion:reduce){.tiposel button,.tiposel button svg{transition:none}}

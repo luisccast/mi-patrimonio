@@ -15,7 +15,7 @@ const CATS_GASTO = ['Supermercado','Restaurantes y delivery','Transporte','Vivie
 const CATS_ING = ['Sueldo','Intereses','Ventas','Otros ingresos'];
 const COLORES = ['#4fa3ff','#a69bff','#5ec8e5','#635bff','#ff7d9c','#7b8cff','#c08bff','#31d6b0','#6e9bff','#b5a8ff','#3fb8d0','#9295a1','#31d6b0','#31d6b0','#7d9cff','#a69bff'];
 const colorCat = c => COLORES[Math.max(0, CATS_GASTO.concat(CATS_ING).indexOf(c)) % COLORES.length];
-const TIPOS_CTA = {ahorro:'Ahorros', corriente:'Corriente', credito:'Tarjeta de crédito', efectivo:'Efectivo', billetera:'Billetera digital'};
+const TIPOS_CTA = {ahorro:'Ahorros', corriente:'Cuenta común', credito:'Tarjeta de crédito', efectivo:'Efectivo', billetera:'Billetera digital'};
 const TIPOS_INV = ['Depósito a plazo','Fondo mutuo','Acciones / ETF','AFP','Bonos','Cripto','Inmueble','Otro'];
 
 const REGLAS_DEF = `wong=Supermercado
@@ -77,11 +77,13 @@ remuneracion=Sueldo
 interes=Intereses`;
 
 /* ---------- estado ---------- */
-const vacio = () => ({ v: 1, ejemplo: false, tc: 3.50, presupuesto: 0, cuentas: [], movs: [], inv: [], reglas: REGLAS_DEF });
+const presVacio = () => ({PEN: {total: 0, cats: {}}, USD: {total: 0, cats: {}}});
+const vacio = () => ({ v: 1, ejemplo: false, tc: 3.50, monVista: 'PEN', ocultar: false, presupuestos: presVacio(), recurrentes: [], cuentas: [], movs: [], inv: [], reglas: REGLAS_DEF });
 let S;
 
 function ejemplo() {
-  const s = vacio(); s.ejemplo = true; s.presupuesto = 4500;
+  const s = vacio(); s.ejemplo = true;
+  s.presupuestos = {PEN: {total: 4500, cats: {'Supermercado': 900, 'Restaurantes y delivery': 300, 'Transporte': 300, 'Compras': 400}}, USD: {total: 150, cats: {'Compras': 100}}};
   const c1 = {id: uid(), nombre: 'Ahorros soles', banco: 'BCP', tipo: 'ahorro', moneda: 'PEN', wallet: '', saldo0: 4200};
   const c2 = {id: uid(), nombre: 'Visa Signature', banco: 'Interbank', tipo: 'credito', moneda: 'PEN', wallet: 'interbank', saldo0: -640};
   const c3 = {id: uid(), nombre: 'Ahorros dólares', banco: 'BBVA', tipo: 'ahorro', moneda: 'USD', wallet: '', saldo0: 2300};
@@ -120,6 +122,24 @@ function ejemplo() {
     m(130, 'Alquiler departamento', 2200, c1, 'gasto', 'Vivienda'),
     m(131, 'Sueldo agosto', 7800, c1, 'ingreso'),
     m(140, 'Cabify', 31.40, c4),
+    m(8, 'Amazon', 64.90, c3, 'gasto', 'Compras'),
+    m(2, 'Intereses cuenta dólares', 4.10, c3, 'ingreso', 'Intereses'),
+    m(20, 'iCloud+', 2.99, c3, 'gasto', 'Suscripciones'),
+    m(38, 'Transferencia recibida', 350, c3, 'ingreso', 'Otros ingresos'),
+  ];
+  const c5 = {id: uid(), nombre: 'Cuenta sueldo', banco: 'Interbank', tipo: 'corriente', moneda: 'PEN', wallet: '', saldo0: 1850};
+  s.cuentas.splice(1, 0, c5);
+  const r = (nombre, tipo, monto, cuenta, dia, extra = {}) => ({id: uid(), nombre, tipo, monto, cuenta: cuenta.id, moneda: cuenta.moneda, frecuencia: 'mensual', dia, mes: 1, cat: CAT_REC[tipo], pagos: [], ...extra});
+  s.recurrentes = [
+    r('Alquiler departamento', 'renta', 2200, c1, 1),
+    r('Mantenimiento edificio', 'renta', 180, c5, 30),
+    r('Netflix', 'suscripcion', 44.90, c2, 25),
+    r('Spotify', 'suscripcion', 21.90, c2, 2),
+    r('Gimnasio', 'otro', 129, c2, 30, {cat: 'Salud'}),
+    r('Luz del Sur', 'servicio', 140, c1, 20),
+    r('Movistar hogar', 'servicio', 119, c1, 18),
+    r('SOAT', 'otro', 95, c2, 15, {frecuencia: 'anual', mes: 3, cat: 'Transporte'}),
+    r('iCloud+', 'suscripcion', 2.99, c3, 7),
   ];
   s.inv = [
     {id: uid(), nombre: 'Depósito a plazo 12 meses', tipo: 'Depósito a plazo', entidad: 'Caja Arequipa', moneda: 'PEN', aportado: 10000, valor: 10520, act: haceDias(5), hist: [10000,10090,10180,10260,10350,10440,10520].map((v, k) => ({f: haceDias(180 - k * 30), v}))},
@@ -171,7 +191,7 @@ async function nuevaClave(codigo) {
 
 /* ---------- utilidades de dinero ---------- */
 const fmts = {};
-const fmt = (v, mon = 'PEN') => (fmts[mon] ||= new Intl.NumberFormat('es-PE', {style: 'currency', currency: mon, minimumFractionDigits: 2})).format(v || 0);
+const fmt = (v, mon = 'PEN') => { const t = (fmts[mon] ||= new Intl.NumberFormat('es-PE', {style: 'currency', currency: mon, minimumFractionDigits: 2})).format(v || 0); return mon === 'USD' ? t.replace(/USD\s?|US\$\s?/, 'US$ ') : t; };
 const aPEN = (v, mon) => mon === 'USD' ? v * S.tc : v;
 const cta = id => S.cuentas.find(c => c.id === id);
 
@@ -289,79 +309,227 @@ function totales() {
 const mesDe = f => f.slice(0, 7);
 const mesNombre = ym => { const [y, m] = ym.split('-'); return MESES_C[m - 1] + (y != new Date().getFullYear() ? ' ' + y.slice(2) : ''); };
 const valPEN = m => aPEN(m.monto, cta(m.cuenta)?.moneda);
-function resumenMes(ym) {
+const MON = () => S.monVista === 'USD' ? 'USD' : 'PEN';
+const monDe = m => cta(m.cuenta)?.moneda || 'PEN';
+/* resumen de un mes: con C, solo cuentas de esa moneda y en su moneda; sin C, todo convertido a soles */
+function resumenMes(ym, C) {
   let g = 0, n = 0; const porCat = {}, cuantos = {};
-  for (const m of S.movs) if (mesDe(m.fecha) === ym) {
-    const v = valPEN(m);
+  for (const m of S.movs) if (mesDe(m.fecha) === ym && (!C || monDe(m) === C)) {
+    const v = C ? m.monto : valPEN(m);
     if (m.tipo === 'gasto') { g += v; porCat[m.cat] = (porCat[m.cat] || 0) + v; cuantos[m.cat] = (cuantos[m.cat] || 0) + 1; }
     if (m.tipo === 'ingreso') n += v;
   }
   return {g, n, porCat, cuantos};
 }
 
+/* ----- saldos deslizables de la cabecera ----- */
+const NOM_MON = {PEN: 'soles', USD: 'dólares'};
+function slides(C) {
+  const de = tipos => S.cuentas.filter(c => c.moneda === C && tipos.includes(c.tipo));
+  const tot = arr => arr.reduce((s, c) => s + saldo(c), 0);
+  const cnt = (arr, vacio) => arr.length ? arr.length + (arr.length === 1 ? ' cuenta' : ' cuentas') + ': ' + arr.map(c => esc(c.banco || c.nombre)).join(', ') : vacio;
+  const ah = de(['ahorro']), co = de(['corriente']), ef = de(['efectivo', 'billetera']), cr = de(['credito']);
+  const inv = S.inv.filter(i => i.moneda === C).reduce((s, i) => s + (+i.valor || 0), 0);
+  const deuda = tot(cr), liquido = tot(ah) + tot(co) + tot(ef);
+  const T = totales();
+  return [
+    {t: 'Cuenta de ahorros', v: tot(ah), sub: cnt(ah, `Sin cuentas de ahorro en ${NOM_MON[C]}`)},
+    {t: 'Cuenta común', v: tot(co), sub: cnt(co, `Sin cuentas comunes en ${NOM_MON[C]}`)},
+    {t: 'Efectivo y billeteras', v: tot(ef), sub: cnt(ef, `Sin efectivo registrado en ${NOM_MON[C]}`)},
+    {t: 'Patrimonio en ' + NOM_MON[C], v: liquido + inv + deuda,
+      sub: `Cuentas <b class="num">${esc(fmt(liquido, C))}</b> · Inversiones <b class="num">${esc(fmt(inv, C))}</b> · Deudas <b class="num">${esc(fmt(-deuda, C))}</b>
+        <br>Total en soles y dólares: <b class="num">${esc(fmt(T.neto))}</b>`},
+  ];
+}
+let heroIdx = 0;
+const OJO = '<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const OJO_NO = '<svg viewBox="0 0 24 24"><path d="M4 4l16 16M9.9 5.8A9.7 9.7 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.8M6.3 7.3A16.6 16.6 0 0 0 2.5 12S6 18.5 12 18.5a9.6 9.6 0 0 0 4.4-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 function renderTop() {
-  const t = totales();
-  $('#neto').innerHTML = montoHTML(t.neto);
-  const r = resumenMes(hoy().slice(0, 7)), ah = r.n - r.g;
-  $('#delta').innerHTML = (r.n || r.g) ? `<b class="${ah >= 0 ? 'pos' : 'neg'}">${ah >= 0 ? '▲ +' : '▼ −'}${esc(fmt(Math.abs(ah)))}</b> ${ah >= 0 ? 'ahorrado' : 'de déficit'} este mes` : 'Empieza agregando tus cuentas';
+  const C = MON();
+  document.body.classList.toggle('privado', !!S.ocultar);
+  const ojo = $('#ojo'); ojo.innerHTML = S.ocultar ? OJO_NO : OJO; ojo.setAttribute('aria-label', S.ocultar ? 'Mostrar montos' : 'Ocultar montos'); ojo.setAttribute('aria-pressed', S.ocultar ? 'true' : 'false');
+  document.querySelectorAll('#segMon button').forEach(b => { b.classList.toggle('on', b.dataset.mon === C); b.setAttribute('aria-selected', b.dataset.mon === C); });
+  const sl = slides(C);
+  const carr = $('#heroCarr');
+  carr.innerHTML = sl.map((s, i) => `<div class="slide" role="group" aria-label="${esc(s.t)}, ${i + 1} de ${sl.length}">
+    <p class="pill">${esc(s.t)}</p><div class="monto num ${s.v < 0 ? 'neg' : ''}">${montoHTML(s.v, C)}</div><p class="sub">${s.sub}</p></div>`).join('');
+  $('#dots').innerHTML = sl.map((s, i) => `<button type="button" data-slide="${i}" class="${i === heroIdx ? 'on' : ''}" aria-label="${esc(s.t)}"></button>`).join('');
+  requestAnimationFrame(() => { carr.scrollLeft = heroIdx * carr.clientWidth; });
+  const r = resumenMes(hoy().slice(0, 7), C), ah = r.n - r.g;
+  $('#delta').innerHTML = (r.n || r.g) ? `<b class="num ${ah >= 0 ? 'pos' : 'neg'}">${ah >= 0 ? '▲ +' : '▼ −'}${esc(fmt(Math.abs(ah), C))}</b> ${ah >= 0 ? 'ahorrado' : 'de déficit'} este mes en ${NOM_MON[C]}` : `Sin movimientos en ${NOM_MON[C]} este mes`;
+}
+function irSlide(i) {
+  const carr = $('#heroCarr'); const n = carr.children.length; if (!n) return;
+  heroIdx = Math.max(0, Math.min(n - 1, i));
+  carr.scrollTo({left: heroIdx * carr.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
 
-function vInicio() {
-  const t = totales();
-  const ym = hoy().slice(0, 7), r = resumenMes(ym);
-  const cats = Object.entries(r.porCat).sort((a, b) => b[1] - a[1]);
+/* ----- pagos recurrentes ----- */
+const TIPOS_REC = [['renta', 'Renta y vivienda'], ['suscripcion', 'Suscripciones'], ['servicio', 'Servicios'], ['otro', 'Otros recurrentes']];
+const CAT_REC = {renta: 'Vivienda', suscripcion: 'Suscripciones', servicio: 'Servicios', otro: 'Otros'};
+const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+const monRec = r => cta(r.cuenta)?.moneda || r.moneda || 'PEN';
+const periodo = (r, d = new Date()) => r.frecuencia === 'anual' ? String(d.getFullYear()) : d.getFullYear() + '-' + pad(d.getMonth() + 1);
+function pagado(r) {
+  const per = periodo(r);
+  if ((r.pagos || []).includes(per)) return true;
+  const n = norm(r.nombre);
+  return S.movs.some(m => m.tipo === 'gasto' && m.fecha.startsWith(per) && m.cuenta === r.cuenta &&
+    (norm(m.desc).includes(n) || n.includes(norm(m.desc))) && Math.abs(m.monto - r.monto) <= Math.max(1, r.monto * 0.15));
+}
+function vence(r) {
+  const h = new Date(); h.setHours(0, 0, 0, 0);
+  const fecha = (y, mo) => new Date(y, mo, Math.min(+r.dia || 1, new Date(y, mo + 1, 0).getDate()));
+  const p = pagado(r);
+  let d;
+  if (r.frecuencia === 'anual') {
+    d = fecha(h.getFullYear() + (p ? 1 : 0), (+r.mes || 1) - 1);
+    if (!p && (d - h) / 864e5 < -31) d = fecha(h.getFullYear() + 1, (+r.mes || 1) - 1); // ya pasó hace tiempo: toca el próximo año
+  }
+  else d = fecha(h.getFullYear(), h.getMonth() + (p ? 1 : 0));
+  return {p, d, dias: Math.round((d - h) / 864e5)};
+}
+function estadoRec(r) {
+  const v = vence(r), f = v.d.getDate() + ' ' + MESES_C[v.d.getMonth()];
+  if (v.p) return `<span class="estado ok">Pagado</span> próximo ${f}`;
+  if (v.dias < 0) return `<span class="estado venc">Vencido hace ${-v.dias} ${v.dias === -1 ? 'día' : 'días'}</span>`;
+  if (v.dias === 0) return `<span class="estado prox">Vence hoy</span>`;
+  return v.dias <= 7 ? `<span class="estado prox">Vence en ${v.dias} ${v.dias === 1 ? 'día' : 'días'}</span> ${f}` : `Vence el ${f}`;
+}
+const mensualRec = r => r.frecuencia === 'anual' ? r.monto / 12 : r.monto;
 
-  // semana: últimos 7 días (lunes a domingo actual)
-  const d0 = new Date(); const dow = (d0.getDay() + 6) % 7; d0.setDate(d0.getDate() - dow);
+/* ----- inicio ----- */
+function vInicio() {
+  const C = MON();
+  const ym = hoy().slice(0, 7), r = resumenMes(ym, C);
+  const cats = Object.entries(r.porCat).sort((a, b) => b[1] - a[1]);
+  const delC = m => monDe(m) === C;
+
+  // semana actual (lunes a domingo) frente a la anterior
+  const d0 = new Date(); d0.setDate(d0.getDate() - (d0.getDay() + 6) % 7);
   const dias = [...Array(7)].map((_, i) => { const x = new Date(d0); x.setDate(d0.getDate() + i); return isoD(x); });
-  const porDia = dias.map(f => S.movs.filter(m => m.fecha === f && m.tipo === 'gasto').reduce((s, m) => s + valPEN(m), 0));
   const semPrev = [...Array(7)].map((_, i) => { const x = new Date(d0); x.setDate(d0.getDate() - 7 + i); return isoD(x); });
-  const totSem = porDia.reduce((a, b) => a + b, 0);
-  const totPrev = S.movs.filter(m => m.tipo === 'gasto' && semPrev.includes(m.fecha)).reduce((s, m) => s + valPEN(m), 0);
-  const maxD = Math.max(1, ...porDia), hoyS = hoy();
+  const gastoDe = f => S.movs.filter(m => m.tipo === 'gasto' && delC(m) && f(m.fecha)).reduce((s, m) => s + m.monto, 0);
+  const porDia = dias.map(d => gastoDe(f => f === d));
+  const totSem = porDia.reduce((a, b) => a + b, 0), totPrev = gastoDe(f => semPrev.includes(f));
+  const maxD = Math.max(1, ...porDia), hoyS = hoy(), dif = totSem - totPrev;
 
   // presupuesto
-  const fin = new Date(); const ult = new Date(fin.getFullYear(), fin.getMonth() + 1, 0).getDate(); const quedan = ult - fin.getDate();
-  const pres = +S.presupuesto || 0;
-  const tilePres = pres ? `<div class="tile"><span>Te queda por gastar</span><b class="num ${pres - r.g < 0 ? 'neg' : ''}">${esc(fmt(pres - r.g))}</b>
-      <span class="sub">de ${esc(fmt(pres))} · ${quedan} ${quedan === 1 ? 'día' : 'días'}</span>
-      <div class="progreso"><u class="${r.g > pres ? 'over' : ''}" style="width:${Math.min(100, r.g / pres * 100).toFixed(1)}%"></u></div></div>`
-    : `<div class="tile"><span>Presupuesto mensual</span><b>Sin definir</b><span class="sub">Ponle un límite a tus gastos</span>
-      <a class="btn sec" style="margin-top:auto;min-height:40px" href="#mas">Definir</a></div>`;
+  const fin = new Date(), ultDia = new Date(fin.getFullYear(), fin.getMonth() + 1, 0).getDate(), quedan = ultDia - fin.getDate();
+  const P = S.presupuestos[C] || {total: 0, cats: {}};
+  const limites = Object.entries(P.cats || {}).filter(([, v]) => +v > 0);
+  const total = +P.total || limites.reduce((s, [, v]) => s + +v, 0);
+  const barra = (g, lim) => `<div class="progreso"><u class="${g > lim ? 'over' : ''}" style="width:${Math.min(100, g / lim * 100).toFixed(1)}%"></u></div>`;
+  const secPres = total ? `<div class="panel pad">
+      <span class="soft">Te queda por gastar</span>
+      <div class="grande num ${total - r.g < 0 ? 'neg' : ''}">${esc(fmt(total - r.g, C))}</div>
+      <span class="soft">Gastado <b class="num">${esc(fmt(r.g, C))}</b> de <b class="num">${esc(fmt(total, C))}</b> · quedan ${quedan} ${quedan === 1 ? 'día' : 'días'}</span>
+      ${barra(r.g, total)}
+      ${limites.map(([c, lim]) => { const g = r.porCat[c] || 0; return `<div class="pres">${chip(c)}<div class="t"><div class="fl"><b>${esc(c)}</b>
+        <span class="num ${g > lim ? 'neg' : 'soft'}">${esc(fmt(g, C))} / ${esc(fmt(+lim, C))}</span></div>${barra(g, +lim)}</div></div>`; }).join('')}
+    </div>`
+    : `<div class="panel pad"><p style="margin:0">Define cuánto quieres gastar al mes en ${NOM_MON[C]}, en total y por categoría.</p>
+      <div class="btns"><button type="button" class="btn" data-acc="editarPres">Crear presupuesto</button></div></div>`;
+
+  // recurrentes
+  const recs = S.recurrentes.filter(x => monRec(x) === C);
+  const mensual = recs.reduce((s, x) => s + mensualRec(x), 0);
+  const pend = recs.filter(x => !vence(x).p && (x.frecuencia !== 'anual' || +x.mes === fin.getMonth() + 1));
+  const secRec = recs.length ? `<div class="panel pad resrec"><div><span class="soft">Al mes</span><b class="num">${esc(fmt(mensual, C))}</b></div>
+      <div><span class="soft">Pendiente este mes</span><b class="num ${pend.length ? '' : 'pos'}">${pend.length ? esc(fmt(pend.reduce((s, x) => s + x.monto, 0), C)) : 'Todo pagado'}</b></div></div>
+    ${TIPOS_REC.map(([k, t]) => { const l = recs.filter(x => x.tipo === k).sort((a, b) => vence(a).d - vence(b).d); return l.length ? `<p class="dia">${esc(t)}</p><div class="panel">${l.map(x => `
+      <div class="fila" data-rec="${esc(x.id)}">${chip(x.cat || CAT_REC[x.tipo])}<div class="t"><b>${esc(x.nombre)}</b><small>${estadoRec(x)}</small></div>
+      <div class="m num">${esc(fmt(x.monto, C))}<small class="soft" style="display:block">${x.frecuencia === 'anual' ? 'al año' : 'al mes'}</small></div></div>`).join('')}</div>` : ''; }).join('')}`
+    : `<div class="panel pad"><p style="margin:0">Registra tu renta, suscripciones y servicios para saber cuánto se va cada mes y qué falta pagar.</p>
+      <div class="btns"><button type="button" class="btn" data-acc="nuevoRec">Agregar pago recurrente</button></div></div>`;
 
   const meses = []; const dm = new Date(); dm.setDate(1);
   for (let i = 5; i >= 0; i--) { const x = new Date(dm.getFullYear(), dm.getMonth() - i, 1); meses.push(x.getFullYear() + '-' + pad(x.getMonth() + 1)); }
-  const serie = meses.map(k => ({k, ...resumenMes(k)}));
+  const serie = meses.map(k => ({k, ...resumenMes(k, C)}));
   const maxS = Math.max(1, ...serie.flatMap(s => [s.g, s.n]));
-  const ultimos = [...S.movs].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5);
-  const dif = totSem - totPrev;
+  const ultimos = S.movs.filter(delC).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5);
+  const mesTxt = MESES_C[fin.getMonth()];
 
   $('#v-inicio').innerHTML = `
-    <div class="panel resumen">
-      <div><span>Cuentas</span><b class="num">${esc(fmt(t.activos))}</b></div>
-      <div><span>Inversiones</span><b class="num">${esc(fmt(t.inv))}</b></div>
-      <div><span>Deudas</span><b class="num ${t.deudas < 0 ? 'neg' : ''}">${esc(fmt(-t.deudas))}</b></div>
-    </div>
     <div class="cab"><h2>Movimientos recientes</h2><a href="#movimientos">Ver todo</a></div>
-    <div class="panel">${ultimos.length ? ultimos.map(filaMov).join('') : '<p class="vacio">Toca + para registrar tu primer movimiento.</p>'}</div>
+    <div class="panel">${ultimos.length ? ultimos.map(filaMov).join('') : `<p class="vacio">Sin movimientos en ${NOM_MON[C]}.</p>`}</div>
+    <div class="cab"><h2>Presupuesto de ${esc(mesTxt)}</h2>${total ? '<button type="button" data-acc="editarPres">Editar</button>' : ''}</div>
+    ${secPres}
+    <div class="cab"><h2>Pagos recurrentes</h2>${recs.length ? '<button type="button" data-acc="nuevoRec">+ Agregar</button>' : ''}</div>
+    ${secRec}
     <div class="cab"><h2>Análisis</h2></div>
     <div class="tiles">
-      <div class="tile"><span>Gastado esta semana</span><b class="num">${esc(fmt(totSem))}</b>
-        <span class="sub ${dif > 0 ? 'neg' : 'pos'}">${totPrev || totSem ? (dif > 0 ? '▲ ' : '▼ ') + esc(fmt(Math.abs(dif))) + ' vs. sem. pasada' : '&nbsp;'}</span>
-        <div class="semana">${porDia.map((v, i) => `<i class="${dias[i] > hoyS ? 'fut' : ''}" title="${esc(fmt(v))}"><u style="height:${(v / maxD * 100).toFixed(1)}%"></u></i>`).join('')}</div></div>
-      ${tilePres}
+      <div class="tile"><span>Gastado esta semana</span><b class="num">${esc(fmt(totSem, C))}</b>
+        <span class="sub ${dif > 0 ? 'neg' : 'pos'}">${totPrev || totSem ? (dif > 0 ? '▲ ' : '▼ ') + esc(fmt(Math.abs(dif), C)) + ' vs. sem. pasada' : '&nbsp;'}</span>
+        <div class="semana">${porDia.map((v, i) => `<i class="${dias[i] > hoyS ? 'fut' : ''}" title="${esc(fmt(v, C))}"><u style="height:${(v / maxD * 100).toFixed(1)}%"></u></i>`).join('')}</div></div>
+      <div class="tile"><span>Ingresos de ${esc(mesTxt)}</span><b class="num pos">${esc(fmt(r.n, C))}</b>
+        <span class="sub">Gastos <span class="num">${esc(fmt(r.g, C))}</span></span>
+        <div class="progreso"><u style="width:${r.n ? Math.min(100, r.g / r.n * 100).toFixed(1) : 0}%"></u></div>
+        <span class="sub" style="margin-top:6px">${r.n ? Math.round(r.g / r.n * 100) + '% de lo ingresado' : 'Sin ingresos aún'}</span></div>
     </div>
-    <div class="cab"><h2>Gastos por categoría</h2><span class="soft">${esc(MESES_C[new Date().getMonth()])} · ${esc(fmt(r.g))}</span></div>
+    <div class="cab"><h2>Gastos por categoría</h2><span class="soft num">${esc(mesTxt)} · ${esc(fmt(r.g, C))}</span></div>
     <div class="panel">${cats.length ? cats.map(([c, v]) => `<div class="fila" data-cat="${esc(c)}">${chip(c)}
       <div class="t"><b>${esc(c)}</b><small>${r.cuantos[c]} ${r.cuantos[c] === 1 ? 'movimiento' : 'movimientos'} · ${(v / r.g * 100).toFixed(0)}%</small></div>
-      <div class="m num">${esc(fmt(v))}</div></div>`).join('') : '<p class="vacio">Aún no hay gastos este mes.</p>'}</div>
+      <div class="m num">${esc(fmt(v, C))}</div></div>`).join('') : `<p class="vacio">Aún no hay gastos en ${NOM_MON[C]} este mes.</p>`}</div>
     <div class="cab"><h2>Últimos 6 meses</h2></div>
     <div class="panel pad">
       <div class="meses">${serie.map(s => `<div><div class="pr">
-        <i class="in" style="height:${(s.n / maxS * 100).toFixed(1)}%" title="Ingresos ${esc(fmt(s.n))}"></i>
-        <i class="out" style="height:${(s.g / maxS * 100).toFixed(1)}%" title="Gastos ${esc(fmt(s.g))}"></i></div><small>${esc(mesNombre(s.k))}</small></div>`).join('')}</div>
+        <i class="in" style="height:${(s.n / maxS * 100).toFixed(1)}%" title="Ingresos ${esc(fmt(s.n, C))}"></i>
+        <i class="out" style="height:${(s.g / maxS * 100).toFixed(1)}%" title="Gastos ${esc(fmt(s.g, C))}"></i></div><small>${esc(mesNombre(s.k))}</small></div>`).join('')}</div>
       <div class="leyenda"><span><i style="background:var(--lav)"></i>Ingresos</span><span><i style="background:var(--acc)"></i>Gastos</span></div>
     </div>`;
+}
+
+/* ----- hojas de presupuesto y recurrentes ----- */
+function hojaPres() {
+  const C = MON(), P = S.presupuestos[C] || {total: 0, cats: {}};
+  abrir(`<h3>Presupuesto mensual en ${NOM_MON[C]}</h3>
+    <p class="soft">Deja en blanco lo que no quieras limitar. Si no pones un total, se usa la suma de las categorías.</p>
+    <label for="pTot">Total del mes</label><input id="pTot" name="total" inputmode="decimal" placeholder="Sin límite" value="${+P.total || ''}">
+    <div class="prescats">${CATS_GASTO.map((c, i) => `<label for="pc${i}">${esc(c)}</label><input id="pc${i}" name="c${i}" inputmode="decimal" placeholder="—" value="${+(P.cats || {})[c] || ''}">`).join('')}</div>
+    ${pie(false)}`, d => {
+    const cats = {};
+    CATS_GASTO.forEach((c, i) => { const v = num(d['c' + i]); if (v > 0) cats[c] = v; });
+    const t = num(d.total);
+    S.presupuestos[C] = {total: t > 0 ? t : 0, cats};
+    toast('Presupuesto guardado');
+  });
+}
+function hojaRec(x) {
+  if (!S.cuentas.length) { toast('Primero agrega una cuenta'); location.hash = 'cuentas'; return; }
+  const n = !x; const C = MON();
+  x = x || {tipo: 'suscripcion', frecuencia: 'mensual', dia: new Date().getDate(), mes: new Date().getMonth() + 1,
+    cuenta: (S.cuentas.find(c => c.moneda === C && c.tipo === 'credito') || S.cuentas.find(c => c.moneda === C) || S.cuentas[0]).id};
+  const yaPagado = !n && vence(x).p;
+  abrir(`<h3>${n ? 'Nuevo pago recurrente' : 'Pago recurrente'}</h3>
+    ${n ? '' : `<p class="soft">${estadoRec(x)}</p>`}
+    <label for="rNom">Nombre</label><input id="rNom" name="nombre" required value="${esc(x.nombre || '')}" placeholder="Alquiler, Netflix, Luz del Sur…" ${n ? 'autofocus' : ''}>
+    <div class="dos"><div><label for="rTipo">Tipo</label><select id="rTipo" name="tipo">${opts(TIPOS_REC, x.tipo)}</select></div>
+    <div><label for="rMonto">Monto</label><input id="rMonto" name="monto" inputmode="decimal" required value="${x.monto ?? ''}" placeholder="0.00"></div></div>
+    <label for="rCta">Se paga desde</label><select id="rCta" name="cuenta">${optCtas(x.cuenta)}</select>
+    <div class="dos"><div><label for="rFrec">Frecuencia</label><select id="rFrec" name="frecuencia">${opts([['mensual', 'Mensual'], ['anual', 'Anual']], x.frecuencia)}</select></div>
+    <div><label for="rDia">Día de pago</label><input id="rDia" name="dia" type="number" min="1" max="31" inputmode="numeric" required value="${esc(x.dia)}"></div></div>
+    <div id="bMes" ${x.frecuencia === 'anual' ? '' : 'hidden'}><label for="rMes">Mes (pagos anuales)</label><select id="rMes" name="mes">${opts(MESES_C.map((m, i) => [String(i + 1), m[0].toUpperCase() + m.slice(1)]), String(x.mes || 1))}</select></div>
+    <label for="rCat">Categoría del gasto</label><select id="rCat" name="cat">${opts(CATS_GASTO.map(c => [c, c]), x.cat || CAT_REC[x.tipo])}</select>
+    <div class="btns"><button class="btn" value="ok">Guardar</button>
+    ${n || yaPagado ? '' : '<button class="btn acc2" value="pagar">Registrar pago de hoy</button>'}
+    <button class="btn sec" value="cancelar" formnovalidate>Cancelar</button>${n ? '' : '<button class="btn peligro" value="borrar" formnovalidate>Borrar</button>'}</div>`, (d, acc) => {
+    if (acc === 'borrar') { S.recurrentes = S.recurrentes.filter(y => y.id !== x.id); toast('Pago recurrente borrado'); return; }
+    const monto = Math.abs(num(d.monto));
+    if (!monto) { toast('Escribe un monto válido'); return false; }
+    const obj = n ? {id: uid(), pagos: []} : x;
+    Object.assign(obj, {nombre: d.nombre.trim(), tipo: d.tipo, monto, cuenta: d.cuenta, moneda: cta(d.cuenta)?.moneda,
+      frecuencia: d.frecuencia, dia: Math.min(31, Math.max(1, +d.dia || 1)), mes: +d.mes || 1, cat: d.cat});
+    if (n) S.recurrentes.push(obj);
+    if (acc === 'pagar') {
+      const m = {id: uid(), fecha: hoy(), desc: obj.nombre, monto: obj.monto, cuenta: obj.cuenta, tipo: 'gasto', cat: obj.cat, origen: 'recurrente'};
+      m.k = llave(m); S.movs.push(m);
+      (obj.pagos ||= []).push(periodo(obj));
+      toast('Pago registrado');
+    } else toast('Guardado');
+  });
+  $('#rFrec').addEventListener('change', e => { $('#bMes').hidden = e.target.value !== 'anual'; });
+  $('#rTipo').addEventListener('change', e => { $('#rCat').value = CAT_REC[e.target.value]; });
 }
 
 function filaMov(m) {
@@ -472,10 +640,9 @@ function vMas() {
     </div>
     <div class="cab"><h2>Ajustes</h2></div>
     <div class="panel pad">
-      <div class="dos"><div><label for="pres" style="margin-top:0">Presupuesto mensual (S/)</label>
-      <input id="pres" type="number" inputmode="decimal" step="1" placeholder="Sin límite" value="${S.presupuesto ? esc(S.presupuesto) : ''}"></div>
-      <div><label for="tc" style="margin-top:0">Tipo de cambio (S/ por US$)</label>
-      <input id="tc" type="number" inputmode="decimal" step="0.001" value="${esc(S.tc)}"></div></div>
+      <label for="tc" style="margin-top:0">Tipo de cambio (S/ por US$)</label>
+      <input id="tc" type="number" inputmode="decimal" step="0.001" value="${esc(S.tc)}">
+      <p class="soft" style="margin:6px 0 0">El presupuesto mensual y los pagos recurrentes se editan desde Inicio.</p>
       <label for="reglas">Categorías automáticas (palabra=Categoría, una por línea)</label>
       <textarea id="reglas" rows="8">${esc(S.reglas)}</textarea>
       <div class="btns"><button type="button" class="btn" data-acc="guardarAjustes">Guardar ajustes</button>
@@ -743,16 +910,22 @@ function descargar() {
 
 /* ---------- eventos ---------- */
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-mov],[data-cta],[data-inv],[data-acc],[data-mes],[data-cat]');
+  const t = e.target.closest('[data-mov],[data-cta],[data-inv],[data-acc],[data-mes],[data-cat],[data-mon],[data-slide],[data-rec]');
   if (!t) return;
   if (t.dataset.mov) return hojaMov(S.movs.find(m => m.id === t.dataset.mov));
   if (t.dataset.cta) return hojaCuenta(cta(t.dataset.cta));
   if (t.dataset.inv) return hojaInv(S.inv.find(i => i.id === t.dataset.inv));
+  if (t.dataset.mon) { S.monVista = t.dataset.mon; heroIdx = 0; guardar(); return render(); }
+  if (t.dataset.slide) return irSlide(+t.dataset.slide);
+  if (t.dataset.rec) return hojaRec(S.recurrentes.find(x => x.id === t.dataset.rec));
   if (t.dataset.mes !== undefined) { filtro.mes = t.dataset.mes; return vMovs(); }
   if (t.dataset.cat) { filtro.q = t.dataset.cat; filtro.mes = hoy().slice(0, 7); location.hash = 'movimientos'; return; }
   const a = t.dataset.acc;
   if (a === 'nuevaCuenta') hojaCuenta();
   if (a === 'nuevo') hojaMov();
+  if (a === 'ocultar') { S.ocultar = !S.ocultar; guardar(); renderTop(); }
+  if (a === 'editarPres') hojaPres();
+  if (a === 'nuevoRec') hojaRec();
   if (a === 'transferir') { if (S.cuentas.length < 2) return toast('Necesitas al menos dos cuentas'); hojaMov({tipo: 'transfer'}); }
   if (a === 'irBuscar') { location.hash = 'movimientos'; setTimeout(() => $('#q')?.focus(), 60); }
   if (a === 'carrIzq') moverCarr(-1);
@@ -778,7 +951,6 @@ document.addEventListener('click', async e => {
     <div class="btns"><button class="btn" value="cancelar">Entendido</button></div>`, () => {});
   if (a === 'guardarAjustes') {
     const tc = num($('#tc').value); if (tc > 0) S.tc = tc;
-    const pr = num($('#pres').value); S.presupuesto = pr > 0 ? pr : 0;
     S.reglas = $('#reglas').value; guardar(); render(); toast('Ajustes guardados');
   }
   if (a === 'recategorizar') {
@@ -892,6 +1064,10 @@ function mostrarCandado(m) {
 }
 function entrar(datos) {
   S = datos;
+  S.presupuestos = Object.assign(presVacio(), S.presupuestos || {});
+  if (S.presupuesto && !S.presupuestos.PEN.total) S.presupuestos.PEN.total = +S.presupuesto;
+  delete S.presupuesto;
+  S.recurrentes ||= [];
   if (!S.movs.every(m => m.k)) S.movs.forEach(m => m.k ||= llave(m));
   document.body.classList.remove('bloqueado');
   $('#candado').hidden = true;
@@ -903,7 +1079,7 @@ function bloquear() {
   if (hoja.open) cerrar();
   S = null; clave = null;
   for (const v of VISTAS) $('#v-' + v).innerHTML = '';
-  $('#neto').textContent = ''; $('#delta').textContent = '';
+  $('#heroCarr').innerHTML = ''; $('#dots').innerHTML = ''; $('#delta').textContent = '';
   mostrarCandado('abrir');
 }
 $('#candForm').addEventListener('submit', async e => {
@@ -958,6 +1134,15 @@ document.addEventListener('visibilitychange', () => {
 });
 for (const ev of ['pointerdown', 'keydown', 'scroll']) addEventListener(ev, () => { ultimaAct = Date.now(); }, {passive: true, capture: true});
 setInterval(() => { if (clave && Date.now() - ultimaAct > 5 * 60000) bloquear(); }, 15000);
+
+{
+  const carr = $('#heroCarr'); let tm;
+  carr.addEventListener('scroll', () => { clearTimeout(tm); tm = setTimeout(() => {
+    heroIdx = Math.round(carr.scrollLeft / Math.max(1, carr.clientWidth));
+    document.querySelectorAll('#dots button').forEach((b, i) => b.classList.toggle('on', i === heroIdx));
+  }, 60); }, {passive: true});
+  carr.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); irSlide(heroIdx + (e.key === 'ArrowRight' ? 1 : -1)); } });
+}
 
 function iniciar() {
   mostrarCandado(leerEnc() ? 'abrir' : 'crear');

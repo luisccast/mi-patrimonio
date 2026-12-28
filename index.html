@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mi patrimonio</title>
-<meta name="claude:search" content="App personal de finanzas para el teléfono: patrimonio neto, saldos de cuentas bancarias, gastos por categoría e inversiones, en soles y dólares. Se registran movimientos a mano, se importan estados de cuenta en CSV o Excel y pagos con Apple Pay desde un atajo del iPhone. Estilo de neobanco minimalista: fondo negro o blanco, acento azul eléctrico, tarjetas metálicas deslizables y barra de navegación flotante.">
+<meta name="claude:search" content="App personal de finanzas para el teléfono: patrimonio neto, saldos de ahorro, cuenta común, efectivo y patrimonio en soles y dólares, presupuesto mensual, pagos recurrentes como renta y suscripciones, e inversiones. Se registran movimientos a mano, se importan estados de cuenta en CSV o Excel y pagos con Apple Pay desde un atajo del iPhone. Estilo de neobanco minimalista: fondo negro o blanco, acento azul eléctrico, tarjetas metálicas deslizables y barra de navegación flotante.">
 <meta name="theme-color" content="#08090D">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -23,10 +23,14 @@
   <div class="wrap">
     <div class="barra">
       <button type="button" class="buscador" data-acc="irBuscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>Buscar movimientos</button>
+      <button type="button" class="ico" id="ojo" data-acc="ocultar" aria-label="Ocultar montos"></button>
       <a class="ico" href="#mas" aria-label="Ajustes e importación"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></a>
     </div>
-    <p class="pill">Patrimonio neto · Todas las cuentas</p>
-    <h1 id="neto" class="monto">S/ 0.00</h1>
+    <div class="seg moneda" id="segMon" role="tablist" aria-label="Moneda">
+      <button type="button" role="tab" data-mon="PEN">Soles S/</button><button type="button" role="tab" data-mon="USD">Dólares US$</button>
+    </div>
+    <div class="hcarr" id="heroCarr" tabindex="0" aria-label="Saldos: desliza para ver ahorros, cuenta común, efectivo y patrimonio" aria-roledescription="carrusel"></div>
+    <div class="dots" id="dots"></div>
     <p id="delta" class="delta"></p>
     <div class="acciones">
       <button type="button" data-acc="nuevo"><span><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Agregar</button>

@@ -206,3 +206,40 @@ body.bloqueado #top,body.bloqueado main,body.bloqueado #tabs,body.bloqueado #avi
 .cand .btn:disabled{opacity:.6}
 .cerr{min-height:1.5em;font-size:14px;color:var(--neg)}
 .oculto{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
+
+/* ----- inicio por moneda ----- */
+.ico{border:0;cursor:pointer;color:inherit}
+.moneda{max-width:280px;margin:22px auto 0;grid-template-columns:repeat(2,minmax(0,1fr));background:light-dark(#ffffffb3,#ffffff14)}
+.moneda button.on{background:light-dark(#ffffff,#ffffff26)}
+.hcarr{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:16px -16px 0;outline-offset:-2px}
+.hcarr::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:center;padding:4px 20px 0;text-align:center}
+.slide .pill{margin:0 0 6px}
+.slide .sub{color:var(--soft);font-size:13.5px;margin:10px 0 0;line-height:1.6}
+.slide .sub b{color:var(--ink);font-weight:600}
+.dots{display:flex;justify-content:center;margin-top:6px}
+.dots button{width:30px;height:30px;border:0;padding:0;background:none;display:grid;place-items:center;cursor:pointer}
+.dots button::before{content:"";width:7px;height:7px;border-radius:4px;background:light-dark(#08090d33,#ffffff40);transition:width .2s}
+.dots button.on::before{width:22px;background:var(--acc)}
+.grande{font-size:30px;font-weight:700;letter-spacing:-.03em;margin:2px 0 4px}
+.panel.pad .progreso{margin-top:12px}
+.pres{display:flex;gap:12px;align-items:center;padding:14px 0 2px;border-top:1px solid var(--line);margin-top:14px}
+.pres .t{flex:1}
+.pres .fl{display:flex;justify-content:space-between;gap:8px;font-size:14.5px}
+.pres .fl b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.pres .fl span{flex:none}
+.pres .progreso{margin-top:8px!important;height:6px}
+.prescats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,8.5em);gap:6px 12px;align-items:center;margin-top:8px}
+.prescats label{margin:0;color:var(--ink);font-size:15px}
+.prescats input{min-height:42px;padding:8px 12px;text-align:right}
+.resrec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.resrec span{display:block;font-size:13.5px}
+.resrec b{font-size:21px;letter-spacing:-.02em}
+.estado{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;margin-right:4px}
+.estado.ok{color:var(--pos);background:color-mix(in srgb,var(--pos) 15%,transparent)}
+.estado.venc{color:var(--neg);background:color-mix(in srgb,var(--neg) 15%,transparent)}
+.estado.prox{color:var(--acc-t);background:color-mix(in srgb,var(--acc) 15%,transparent)}
+.btn.acc2{background:var(--pos);color:#04130f}
+/* modo privado: montos ocultos */
+body.privado main .num,body.privado main .monto,body.privado #top .num,body.privado #top .monto{filter:blur(10px);user-select:none;-webkit-user-select:none}
+@media (prefers-reduced-motion:reduce){.dots button::before{transition:none}}

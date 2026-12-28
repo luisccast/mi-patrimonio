@@ -18,7 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="bloqueado">
 <header id="top">
   <div class="wrap">
     <div class="barra">
@@ -57,6 +57,20 @@
   <a href="#inversiones" data-v="inversiones"><svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-8M15 7h5v5"/></svg>Invertir</a>
   <a href="#mas" data-v="mas"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>Más</a>
 </nav>
+
+<div id="candado" hidden>
+  <form id="candForm" class="cand" autocomplete="on">
+    <div class="candico"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"/></svg></div>
+    <h1 id="candTit">Mi patrimonio</h1>
+    <p id="candTxt" class="soft"></p>
+    <input class="oculto" type="text" name="username" autocomplete="username" value="Mi patrimonio" tabindex="-1" aria-hidden="true">
+    <input id="cod1" name="password" type="password" required aria-label="Código">
+    <input id="cod2" name="password2" type="password" autocomplete="new-password" placeholder="Repite el código" aria-label="Repite el código" hidden>
+    <p id="candErr" class="cerr" role="alert"></p>
+    <button class="btn" id="candBtn">Desbloquear</button>
+    <button type="button" class="link" id="olvide">Olvidé mi código</button>
+  </form>
+</div>
 
 <dialog id="hoja"><form id="hojaForm" method="dialog"></form></dialog>
 <div id="toast" role="status"></div>

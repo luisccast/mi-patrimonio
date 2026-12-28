@@ -1,4 +1,5 @@
-/* Mi patrimonio — app personal de finanzas. Todos los datos viven solo en este dispositivo (localStorage). */
+/* Mi patrimonio — app personal de finanzas. Los datos viven solo en este dispositivo,
+   cifrados con AES-256-GCM usando una clave derivada del código del usuario (PBKDF2-SHA256). */
 {
 const KEY = 'patrimonio.v1';
 const $ = s => document.querySelector(s);
@@ -128,12 +129,44 @@ function ejemplo() {
   return s;
 }
 
-function cargar() {
+/* ---------- cifrado ---------- */
+const KEY_ENC = 'patrimonio.enc.v1';
+const ITER = 600000;
+let clave = null, sal = null, iterAct = ITER, ultimo = null, cola = Promise.resolve();
+const te = new TextEncoder(), td = new TextDecoder();
+function b64(buf) { const u = new Uint8Array(buf); let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(t); }
+const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+async function derivar(codigo, salt, iter = ITER) {
+  const base = await crypto.subtle.importKey('raw', te.encode(codigo.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+}
+async function cifrar(texto) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, clave, te.encode(texto));
+  return {app: 'mi-patrimonio', enc: 1, kdf: 'PBKDF2-SHA256', iter: iterAct, salt: b64(sal), iv: b64(iv), ct: b64(ct)};
+}
+async function descifrar(o, key) {
+  return td.decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(o.iv)}, key, unb64(o.ct)));
+}
+const esCifrado = o => o && o.enc === 1 && o.salt && o.iv && o.ct;
+function leerEnc() { try { const t = localStorage.getItem(KEY_ENC); const o = t && JSON.parse(t); return esCifrado(o) ? o : null; } catch (e) { return null; } }
+/* datos sin cifrar de la versión anterior */
+function cargarViejo() {
   try { const t = localStorage.getItem(KEY); if (t) { const d = JSON.parse(t); return Object.assign(vacio(), d); } } catch (e) {}
   return null;
 }
 function guardar() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('No se pudo guardar en este navegador'); }
+  if (!clave || !S) return;
+  const texto = JSON.stringify(S);
+  cola = cola.then(() => cifrar(texto)).then(o => {
+    ultimo = JSON.stringify(o);
+    try { localStorage.setItem(KEY_ENC, ultimo); } catch (e) { toast('No se pudo guardar en este navegador'); }
+  }).catch(() => toast('No se pudo cifrar los datos'));
+  return cola;
+}
+async function nuevaClave(codigo) {
+  sal = crypto.getRandomValues(new Uint8Array(16)); iterAct = ITER;
+  clave = await derivar(codigo, sal);
 }
 
 /* ---------- utilidades de dinero ---------- */
@@ -237,6 +270,7 @@ const filtro = {q: '', mes: ''};
 const titulo = (t, sub) => `<div class="titulo"><h1>${esc(t)}</h1>${sub ? `<p class="soft">${sub}</p>` : ''}</div>`;
 
 function render() {
+  if (!S) return;
   $('#top').hidden = vista !== 'inicio';
   renderTop();
   $('#aviso').hidden = !S.ejemplo;
@@ -447,9 +481,15 @@ function vMas() {
       <div class="btns"><button type="button" class="btn" data-acc="guardarAjustes">Guardar ajustes</button>
       <button type="button" class="btn sec" data-acc="recategorizar">Recategorizar todo</button></div>
     </div>
+    <div class="cab"><h2>Seguridad</h2></div>
+    <div class="panel pad">
+      <p style="margin:0">Tus datos están <b>cifrados</b> en este teléfono con tu código. La app se bloquea sola si la dejas más de 1 minuto o pasan 5 minutos sin usarla.</p>
+      <div class="btns"><button type="button" class="btn" data-acc="bloquear">Bloquear ahora</button>
+      <button type="button" class="btn sec" data-acc="cambiarCodigo">Cambiar código</button></div>
+    </div>
     <div class="cab"><h2>Respaldo</h2></div>
     <div class="panel pad">
-      <p class="soft" style="margin:0">Tus datos solo existen en este teléfono. Descarga un respaldo cada cierto tiempo y guárdalo en Archivos o iCloud Drive.</p>
+      <p class="soft" style="margin:0">Tus datos solo existen en este teléfono. Descarga un respaldo cada cierto tiempo y guárdalo en Archivos o iCloud Drive. El respaldo va cifrado: para restaurarlo necesitarás el código que tenías al crearlo.</p>
       <div class="btns"><button type="button" class="btn" data-acc="descargar">Descargar respaldo</button>
       <button type="button" class="btn sec" data-acc="copiar">Copiar respaldo</button></div>
       <label for="fRes">Restaurar desde un respaldo (.json)</label>
@@ -693,8 +733,9 @@ function hojaMapeo(filas, archivo) {
 /* ---------- respaldo ---------- */
 const nombreRespaldo = () => 'patrimonio-respaldo-' + hoy() + '.json';
 function descargar() {
+  if (!ultimo) return toast('Espera un momento y vuelve a intentar');
   try {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], {type: 'application/json'}));
+    const url = URL.createObjectURL(new Blob([ultimo], {type: 'application/json'}));
     const a = document.createElement('a'); a.href = url; a.download = nombreRespaldo();
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
   } catch (e) { toast('No se pudo descargar; usa Copiar respaldo'); }
@@ -746,7 +787,9 @@ document.addEventListener('click', async e => {
     guardar(); render(); toast(n + ' movimientos recategorizados');
   }
   if (a === 'descargar') descargar();
-  if (a === 'copiar') { try { await navigator.clipboard.writeText(JSON.stringify(S)); toast('Respaldo copiado'); } catch (err) { toast('No se pudo copiar'); } }
+  if (a === 'copiar') { try { await navigator.clipboard.writeText(ultimo); toast('Respaldo cifrado copiado'); } catch (err) { toast('No se pudo copiar'); } }
+  if (a === 'bloquear') bloquear();
+  if (a === 'cambiarCodigo') hojaCambiarCodigo();
   if (a === 'borrarTodo') {
     if (t.dataset.seguro !== '1') { t.dataset.seguro = '1'; t.textContent = '¿Seguro? Toca otra vez'; return; }
     S = vacio(); guardar(); render(); toast('Datos borrados');
@@ -768,12 +811,12 @@ document.addEventListener('change', async e => {
     el.value = '';
   }
   if (el.id === 'fRes' && el.files[0]) {
-    try {
-      const d = JSON.parse(await el.files[0].text());
-      if (!Array.isArray(d.cuentas) || !Array.isArray(d.movs)) throw 0;
-      S = Object.assign(vacio(), d); S.ejemplo = false; guardar(); render(); toast('Respaldo restaurado');
-    } catch (err) { toast('Ese archivo no es un respaldo válido'); }
+    let d;
+    try { d = JSON.parse(await el.files[0].text()); } catch (err) { d = null; }
     el.value = '';
+    if (esCifrado(d)) return hojaRestaurar(d);
+    if (d && Array.isArray(d.cuentas) && Array.isArray(d.movs)) { aplicarRespaldo(d); return; }
+    toast('Ese archivo no es un respaldo válido');
   }
 });
 
@@ -784,11 +827,140 @@ function ruta() {
 }
 addEventListener('hashchange', ruta);
 
-function iniciar() {
-  S = cargar() || ejemplo();
+/* ---------- restaurar y cambiar código ---------- */
+function aplicarRespaldo(d) {
+  S = Object.assign(vacio(), d); S.ejemplo = false;
+  S.movs.forEach(m => m.k ||= llave(m));
+  guardar(); render(); toast('Respaldo restaurado');
+}
+const campoCodigo = (id, nombre, etiqueta, auto) => `<label for="${id}">${etiqueta}</label><input id="${id}" name="${nombre}" type="password" autocomplete="${auto}" required>`;
+function hojaRestaurar(o) {
+  abrir(`<h3>Restaurar respaldo cifrado</h3>
+    <p class="soft">Escribe el código que tenías cuando hiciste este respaldo. Al restaurarlo, sus datos reemplazan a los actuales y quedan protegidos con tu código de ahora.</p>
+    ${campoCodigo('rCod', 'cod', 'Código del respaldo', 'current-password')}
+    <p class="neg" id="rErr" role="alert"></p>
+    <div class="btns"><button class="btn" value="ok">Restaurar</button><button class="btn sec" value="cancelar" formnovalidate>Cancelar</button></div>`, d => {
+    $('#rErr').textContent = 'Comprobando…';
+    derivar(d.cod, unb64(o.salt), o.iter || ITER).then(k => descifrar(o, k)).then(txt => {
+      const datos = JSON.parse(txt);
+      if (!Array.isArray(datos.cuentas)) throw 0;
+      cerrar(); aplicarRespaldo(datos);
+    }).catch(() => { $('#rErr').textContent = 'Código incorrecto o archivo dañado'; });
+    return false;
+  });
+}
+function hojaCambiarCodigo() {
+  abrir(`<h3>Cambiar código</h3>
+    <input class="oculto" type="text" name="usuario" autocomplete="username" value="Mi patrimonio" tabindex="-1" aria-hidden="true">
+    ${campoCodigo('cAct', 'act', 'Código actual', 'current-password')}
+    ${campoCodigo('cNue', 'nue', 'Código nuevo (mínimo 6 caracteres)', 'new-password')}
+    ${campoCodigo('cRep', 'rep', 'Repite el código nuevo', 'new-password')}
+    <p class="neg" id="cErr" role="alert"></p>
+    <div class="btns"><button class="btn" value="ok">Cambiar</button><button class="btn sec" value="cancelar" formnovalidate>Cancelar</button></div>`, d => {
+    const err = $('#cErr');
+    if (d.nue.length < 6) { err.textContent = 'El código nuevo debe tener al menos 6 caracteres'; return false; }
+    if (d.nue !== d.rep) { err.textContent = 'Los códigos nuevos no coinciden'; return false; }
+    err.textContent = 'Comprobando…';
+    const o = leerEnc() || JSON.parse(ultimo || 'null');
+    derivar(d.act, unb64(o.salt), o.iter || ITER).then(k => descifrar(o, k)).then(async () => {
+      await nuevaClave(d.nue); await guardar();
+      cerrar(); toast('Código cambiado. Los respaldos anteriores siguen usando el código antiguo.');
+    }).catch(() => { err.textContent = 'El código actual no es correcto'; });
+    return false;
+  });
+}
+
+/* ---------- pantalla de bloqueo ---------- */
+let modo = 'abrir', fallos = 0, esperaHasta = 0;
+function mostrarCandado(m) {
+  modo = m;
+  document.body.classList.add('bloqueado');
+  $('#candado').hidden = false;
+  const crear = m === 'crear';
+  $('#candTit').textContent = crear ? 'Protege tus finanzas' : 'Mi patrimonio';
+  $('#candTxt').innerHTML = crear
+    ? 'Crea un código de al menos 6 caracteres para cifrar tus datos en este teléfono. <b>Si lo olvidas no se puede recuperar</b>: guárdalo en tus contraseñas del iPhone.'
+    : 'Escribe tu código para ver tus finanzas.';
+  const c1 = $('#cod1'), c2 = $('#cod2');
+  c1.value = ''; c2.value = ''; c1.autocomplete = crear ? 'new-password' : 'current-password';
+  c1.placeholder = crear ? 'Código nuevo' : 'Código';
+  c2.hidden = !crear; c2.required = crear;
+  $('#candBtn').textContent = crear ? 'Crear código y entrar' : 'Desbloquear';
+  $('#candErr').textContent = '';
+  $('#olvide').hidden = crear; $('#olvide').dataset.paso = '0'; $('#olvide').textContent = 'Olvidé mi código';
+  setTimeout(() => c1.focus(), 50);
+}
+function entrar(datos) {
+  S = datos;
   if (!S.movs.every(m => m.k)) S.movs.forEach(m => m.k ||= llave(m));
-  guardar();
+  document.body.classList.remove('bloqueado');
+  $('#candado').hidden = true;
+  fallos = 0; ultimaAct = Date.now();
   ruta();
+}
+function bloquear() {
+  if (!clave) return;
+  if (hoja.open) cerrar();
+  S = null; clave = null;
+  for (const v of VISTAS) $('#v-' + v).innerHTML = '';
+  $('#neto').textContent = ''; $('#delta').textContent = '';
+  mostrarCandado('abrir');
+}
+$('#candForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const c1 = $('#cod1').value, err = $('#candErr'), btn = $('#candBtn');
+  if (Date.now() < esperaHasta) { err.textContent = 'Demasiados intentos. Espera ' + Math.ceil((esperaHasta - Date.now()) / 1000) + ' s.'; return; }
+  btn.disabled = true;
+  try {
+    if (modo === 'crear') {
+      if (c1.length < 6) { err.textContent = 'Usa al menos 6 caracteres (mejor con letras y números).'; return; }
+      if (c1 !== $('#cod2').value) { err.textContent = 'Los códigos no coinciden.'; return; }
+      err.textContent = 'Cifrando…';
+      await nuevaClave(c1);
+      const viejo = cargarViejo();
+      entrar(viejo || ejemplo());
+      await guardar();
+      try { localStorage.removeItem(KEY); } catch (x) {}
+      toast(viejo ? 'Tus datos ahora están cifrados' : 'Listo: tus datos estarán cifrados');
+    } else {
+      const o = leerEnc();
+      if (!o) return mostrarCandado('crear');
+      err.textContent = 'Abriendo…';
+      const k = await derivar(c1, unb64(o.salt), o.iter || ITER);
+      let txt;
+      try { txt = await descifrar(o, k); } catch (x) {
+        fallos++; if (fallos >= 5) { esperaHasta = Date.now() + 30000; fallos = 0; }
+        err.textContent = 'Código incorrecto.'; $('#cod1').select(); return;
+      }
+      clave = k; sal = unb64(o.salt); iterAct = o.iter || ITER; ultimo = JSON.stringify(o);
+      entrar(Object.assign(vacio(), JSON.parse(txt)));
+    }
+  } catch (x) { err.textContent = 'Este navegador no permite cifrar. Ábrela desde una dirección https.'; }
+  finally { btn.disabled = false; }
+});
+$('#olvide').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (b.dataset.paso !== '1') {
+    b.dataset.paso = '1';
+    $('#candErr').textContent = 'Sin el código nadie puede abrir los datos. Si no lo recuerdas, puedes borrarlos y empezar de nuevo; luego podrás restaurar un respaldo si recuerdas su código.';
+    b.textContent = 'Borrar todo y empezar de nuevo';
+    return;
+  }
+  try { localStorage.removeItem(KEY_ENC); } catch (x) {}
+  ultimo = null; mostrarCandado('crear');
+});
+
+/* bloqueo automático */
+let ocultoDesde = 0, ultimaAct = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) ocultoDesde = Date.now();
+  else if (clave && Date.now() - ocultoDesde > 60000) bloquear();
+});
+for (const ev of ['pointerdown', 'keydown', 'scroll']) addEventListener(ev, () => { ultimaAct = Date.now(); }, {passive: true, capture: true});
+setInterval(() => { if (clave && Date.now() - ultimaAct > 5 * 60000) bloquear(); }, 15000);
+
+function iniciar() {
+  mostrarCandado(leerEnc() ? 'abrir' : 'crear');
   try { navigator.storage?.persist?.(); } catch (e) {}
   try {
     if ('serviceWorker' in navigator && window.top === window && location.protocol === 'https:')

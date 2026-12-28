@@ -20,10 +20,14 @@ Funciona como web app instalable (sin App Store) y **todos los datos se guardan 
 - Importación de pagos con Apple Pay mediante una automatización de Atajos (guía dentro de la app, en **Más**).
 - Respaldo y restauración en un archivo JSON.
 
-## Privacidad
+## Privacidad y cifrado
 
-El repositorio solo contiene el código. Tus cuentas y movimientos nunca salen del teléfono.
-Haz un respaldo periódico desde **Más › Respaldo**: si borras la app de la pantalla de inicio, sus datos se borran con ella.
+- El repositorio solo contiene el código. Tus cuentas y movimientos nunca salen del teléfono.
+- Al abrir la app por primera vez creas un código. Los datos se guardan cifrados con **AES-256-GCM**, con una clave derivada de tu código (PBKDF2-SHA256, 600 000 iteraciones). Sin el código no se pueden leer.
+- La app se bloquea sola tras 1 minuto en segundo plano o 5 minutos sin uso, y desde **Más › Seguridad**.
+- Los respaldos (**Más › Respaldo**) también van cifrados: para restaurarlos se necesita el código que estaba vigente al crearlos.
+- **Si olvidas el código, los datos no se pueden recuperar.** Guárdalo en las contraseñas del iPhone; la app lo ofrece para autocompletar con Face ID.
+- Si borras la app de la pantalla de inicio, sus datos se borran con ella: haz respaldos periódicos.
 
 ## Actualizar la app
 
